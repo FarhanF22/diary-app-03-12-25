@@ -1,59 +1,60 @@
-import FontAwesome from '@expo/vector-icons/FontAwesome';
-import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native';
-import { useFonts } from 'expo-font';
-import { Stack } from 'expo-router';
-import * as SplashScreen from 'expo-splash-screen';
-import { useEffect } from 'react';
-import 'react-native-reanimated';
+import React, { useEffect } from "react";
+import { Stack } from "expo-router";
+import { SafeAreaProvider } from "react-native-safe-area-context";
 
-import { useColorScheme } from '@/components/useColorScheme';
+import { Provider as ReduxProvider } from "react-redux";
+import { store } from "../src/store";
 
-export {
-  // Catch any errors thrown by the Layout component.
-  ErrorBoundary,
-} from 'expo-router';
+import {
+  QueryClient,
+  QueryClientProvider,
+} from "@tanstack/react-query";
 
-export const unstable_settings = {
-  // Ensure that reloading on `/modal` keeps a back button present.
-  initialRouteName: '(tabs)',
-};
+import { loadUiState } from "../src/store/persistence";
+import { setShowOnlyFavorites, setTheme } from "../src/features/preferences/preferencesSlice";
+import { setFavorites } from "../src/features/favorites/favoritesSlice";
 
-// Prevent the splash screen from auto-hiding before asset loading is complete.
-SplashScreen.preventAutoHideAsync();
+const queryClient = new QueryClient();
 
-export default function RootLayout() {
-  const [loaded, error] = useFonts({
-    SpaceMono: require('../assets/fonts/SpaceMono-Regular.ttf'),
-    ...FontAwesome.font,
-  });
-
-  // Expo Router uses Error Boundaries to catch errors in the navigation tree.
+function RootStack() {
   useEffect(() => {
-    if (error) throw error;
-  }, [error]);
-
-  useEffect(() => {
-    if (loaded) {
-      SplashScreen.hideAsync();
-    }
-  }, [loaded]);
-
-  if (!loaded) {
-    return null;
-  }
-
-  return <RootLayoutNav />;
-}
-
-function RootLayoutNav() {
-  const colorScheme = useColorScheme();
+    (async () => {
+      const persisted = await loadUiState();
+      if (persisted) {
+        store.dispatch(setShowOnlyFavorites(persisted.preferences.showOnlyFavorites));
+        store.dispatch(setTheme(persisted.preferences.theme));
+        store.dispatch(setFavorites(persisted.favorites.ids));
+      }
+    })();
+  }, []);
 
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <Stack>
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="modal" options={{ presentation: 'modal' }} />
-      </Stack>
-    </ThemeProvider>
+    <Stack>
+      <Stack.Screen
+      name="index"
+        options={{ title: "Diary", headerShadowVisible: false }}
+      />
+      <Stack.Screen
+      name="diary/new"
+        options={{ title: "Tambah Diary", headerShadowVisible: false }}
+      />
+      <Stack.Screen
+      name="diary/[id]"
+        options={{ title: "Detail Diary", headerShadowVisible: false }}
+      />
+    </Stack>
   );
 }
+
+export default function RootLayout() {
+  return (
+    <SafeAreaProvider>
+      <ReduxProvider store={store}>
+        <QueryClientProvider client={queryClient}>
+          <RootStack />
+        </QueryClientProvider>
+      </ReduxProvider>
+    </SafeAreaProvider>
+  );
+}
+
